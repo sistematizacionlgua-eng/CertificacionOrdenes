@@ -9,11 +9,13 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
         .modal { transition: opacity 0.2s ease; }
+        .chart-container { position: relative; height: 400px; width: 100%; }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-800 min-h-screen flex flex-col">
@@ -55,8 +57,10 @@
             <button onclick="switchTab('tab-cert-final')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">5. Certificación Final</button>
             <button onclick="switchTab('tab-cert-finales-lista')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">6. Certificaciones Finales</button>
             <button onclick="switchTab('tab-reporte')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">7. Reportes</button>
-            <button id="admin-nav-btn" onclick="switchTab('tab-admin')" class="tab-btn hidden px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none bg-red-50">8. Administración</button>
-            <button id="admin-cert-nav-btn" onclick="switchTab('tab-admin-cert')" class="tab-btn hidden px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none bg-red-50">9. Gestión Certificaciones</button>
+            <button onclick="switchTab('tab-grafica-curso')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">8. Gráfica en Curso</button>
+            <button onclick="switchTab('tab-grafica-final')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">9. Gráfica Finalizadas</button>
+            <button id="admin-nav-btn" onclick="switchTab('tab-admin')" class="tab-btn hidden px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none bg-red-50">10. Administración</button>
+            <button id="admin-cert-nav-btn" onclick="switchTab('tab-admin-cert')" class="tab-btn hidden px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none bg-red-50">11. Gestión Certificaciones</button>
         </nav>
 
         <main class="flex-1 p-4 max-w-7xl w-full mx-auto">
@@ -386,7 +390,7 @@
                     <table class="w-full text-sm text-left border-collapse">
                         <thead>
                             <tr class="bg-gray-100 border-b">
-                                <th class="p-3">Año</th><th class="p-3">Mes</th><th class="p-3">Número de Orden</th><th class="p-3">Empresa</th><th class="p-3">Trabajo Obra a Realizar</th><th class="p-3">Estado</th>
+                                <th class="p-3">Año</th><th class="p-3">Mes</th><th class="p-3">Número de Orden</th><th class="p-3">Empresa</th><th class="p-3">Trabajo Obra a Realizar</th><th class="p-3">Estado</th><th class="p-3">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-finalizadas-body"></tbody>
@@ -542,6 +546,78 @@
                 </div>
             </div>
 
+            <!-- Gráfica de Órdenes en Curso -->
+            <div id="tab-grafica-curso" class="tab-content bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-2xl font-bold border-b pb-3 mb-6 text-gray-900">Gráfica de Órdenes en Curso</h2>
+                <div class="bg-gray-50 p-4 rounded-lg mb-6">
+                    <h3 class="text-md font-semibold mb-3 text-indigo-700">Filtros</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="text-xs font-semibold text-gray-600">Año</label>
+                            <select id="gc-anio" onchange="actualizarGraficaCurso()" class="border p-2 rounded text-sm w-full"><option value="">Todos</option></select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-gray-600">Mes</label>
+                            <select id="gc-mes" onchange="actualizarGraficaCurso()" class="border p-2 rounded text-sm w-full"><option value="">Todos</option></select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-gray-600">Empresa</label>
+                            <select id="gc-emp" onchange="actualizarGraficaCurso()" class="border p-2 rounded text-sm w-full"><option value="">Todas</option></select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="actualizarGraficaCurso()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium p-2 rounded text-sm w-full transition">Actualizar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-lg border border-gray-200 mb-4">
+                    <div class="chart-container">
+                        <canvas id="chart-curso"></canvas>
+                    </div>
+                </div>
+                <div class="bg-indigo-50 p-4 rounded-lg flex flex-wrap justify-between items-center gap-4">
+                    <span class="text-lg font-bold text-gray-700">Cantidad de Órdenes en Curso:</span>
+                    <span id="gc-cantidad" class="text-2xl font-black text-indigo-700">0</span>
+                    <span class="text-lg font-bold text-gray-700">Total en $:</span>
+                    <span id="gc-total" class="text-2xl font-black text-green-700">$0.00</span>
+                </div>
+            </div>
+
+            <!-- Gráfica de Órdenes Finalizadas -->
+            <div id="tab-grafica-final" class="tab-content bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-2xl font-bold border-b pb-3 mb-6 text-gray-900">Gráfica de Órdenes Finalizadas</h2>
+                <div class="bg-gray-50 p-4 rounded-lg mb-6">
+                    <h3 class="text-md font-semibold mb-3 text-indigo-700">Filtros</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div>
+                            <label class="text-xs font-semibold text-gray-600">Año</label>
+                            <select id="gf-anio" onchange="actualizarGraficaFinal()" class="border p-2 rounded text-sm w-full"><option value="">Todos</option></select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-gray-600">Mes</label>
+                            <select id="gf-mes" onchange="actualizarGraficaFinal()" class="border p-2 rounded text-sm w-full"><option value="">Todos</option></select>
+                        </div>
+                        <div>
+                            <label class="text-xs font-semibold text-gray-600">Empresa</label>
+                            <select id="gf-emp" onchange="actualizarGraficaFinal()" class="border p-2 rounded text-sm w-full"><option value="">Todas</option></select>
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="actualizarGraficaFinal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium p-2 rounded text-sm w-full transition">Actualizar</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-4 rounded-lg border border-gray-200 mb-4">
+                    <div class="chart-container">
+                        <canvas id="chart-final"></canvas>
+                    </div>
+                </div>
+                <div class="bg-indigo-50 p-4 rounded-lg flex flex-wrap justify-between items-center gap-4">
+                    <span class="text-lg font-bold text-gray-700">Cantidad de Órdenes Finalizadas:</span>
+                    <span id="gf-cantidad" class="text-2xl font-black text-indigo-700">0</span>
+                    <span class="text-lg font-bold text-gray-700">Total en $:</span>
+                    <span id="gf-total" class="text-2xl font-black text-green-700">$0.00</span>
+                </div>
+            </div>
+
             <div id="tab-admin" class="tab-content bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h2 class="text-2xl font-bold border-b pb-3 mb-6 text-red-600">Consola Administrativa</h2>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -648,6 +724,9 @@
 
         let empresaIdByNombre = {};
 
+        let chartCurso = null;
+        let chartFinal = null;
+
         function getCaracasDate() {
             const d = new Date();
             const utc = d.getTime() + (d.getTimezoneOffset() * 60000);
@@ -656,7 +735,6 @@
 
         const MESES_NOMBRES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
-        // Formato dd/mm/yyyy
         function formatDateDDMMYYYY(dateStr) {
             if (!dateStr) return "";
             const parts = String(dateStr).split('-');
@@ -808,6 +886,7 @@
                 });
                 renderEmpresas();
                 updateEmpresasDropdowns();
+                actualizarFiltrosGraficas();
             }, (err) => console.error("Error onSnapshot empresas:", err));
 
             unsubOrdenes = onSnapshot(collection(db, 'ordenes'), (snapshot) => {
@@ -822,6 +901,9 @@
                 if (isAdmin) {
                     adminRefreshAll();
                 }
+                actualizarFiltrosGraficas();
+                actualizarGraficaCurso();
+                actualizarGraficaFinal();
             }, (err) => console.error("Error onSnapshot ordenes:", err));
 
             unsubCertFinales = onSnapshot(collection(db, 'certificaciones_finales'), (snapshot) => {
@@ -1101,7 +1183,67 @@
             }
         });
 
-        // ==== FILTRAR EN CURSO (ordenado por número de orden ascendente) ====
+        // ==== ELIMINAR ORDEN (solo admin) + Reajustar numerador ====
+        window.eliminarOrden = async function(id) {
+            if (!isAdmin) {
+                alert("Acceso denegado. Solo administradores pueden eliminar órdenes.");
+                return;
+            }
+            const o = dataOrdenes[id];
+            if (!o) return;
+            if (!confirm(`¿Está seguro de eliminar la Orden N° ${String(o.numOrden).padStart(2, '0')} - ${o.empresa}?\n\nSe reajustará el numerador automáticamente.`)) {
+                return;
+            }
+
+            try {
+                const anio = o.anio;
+                const mes = o.mes;
+                const mesNum = MESES_NOMBRES.indexOf(mes) + 1;
+                const numOrdenEliminado = o.numOrden || 0;
+
+                // 1. Eliminar la orden
+                await deleteDoc(doc(db, 'ordenes', id));
+
+                // 2. Reajustar numeración: todas las órdenes del mismo año+mes con numOrden > eliminado, restar 1
+                const q = query(
+                    collection(db, 'ordenes'),
+                    where('anio', '==', anio),
+                    where('mes', '==', mes)
+                );
+                const snap = await getDocs(q);
+                const aReajustar = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    if ((data.numOrden || 0) > numOrdenEliminado) {
+                        aReajustar.push({ id: d.id, numOrden: data.numOrden });
+                    }
+                });
+
+                if (aReajustar.length > 0) {
+                    const batch = writeBatch(db);
+                    aReajustar.forEach(item => {
+                        batch.update(doc(db, 'ordenes', item.id), { numOrden: item.numOrden - 1 });
+                    });
+                    await batch.commit();
+                }
+
+                // 3. Actualizar el contador
+                const contadorId = `ordenes_${anio}_${mesNum}`;
+                const contadorRef = doc(db, 'contadores', contadorId);
+                const contadorSnap = await getDoc(contadorRef);
+                if (contadorSnap.exists()) {
+                    const ultimoActual = contadorSnap.data().ultimo || 0;
+                    await updateDoc(contadorRef, { ultimo: Math.max(ultimoActual - 1, 0) });
+                }
+
+                alert("Orden eliminada y numerador reajustado correctamente.");
+            } catch (error) {
+                console.error("Error al eliminar orden:", error);
+                alert("Error al eliminar la orden: " + error.message);
+            }
+        }
+
+        // ==== FILTRAR EN CURSO ====
         window.filtrarEnCurso = function() {
             const busq = document.getElementById('f-encurso-busq')?.value;
             const emp = document.getElementById('f-encurso-emp')?.value;
@@ -1111,7 +1253,6 @@
             tbody.innerHTML = "";
             let contador = 0;
 
-            // Recolectar y ordenar
             const ordenesFiltradas = [];
             for (let id in dataOrdenes) {
                 const o = dataOrdenes[id];
@@ -1133,6 +1274,9 @@
 
             ordenesFiltradas.forEach(({ id, o }) => {
                 contador++;
+                const deleteBtn = isAdmin
+                    ? `<button onclick="eliminarOrden('${id}')" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">Eliminar</button>`
+                    : '';
                 tbody.innerHTML += `
                     <tr class="border-b hover:bg-gray-50">
                         <td class="p-3">${o.anio}</td>
@@ -1141,9 +1285,10 @@
                         <td class="p-3">${escapeHtml(o.empresa)}</td>
                         <td class="p-3">${escapeHtml(o.trabajo)}</td>
                         <td class="p-3"><span class="bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-1 rounded">En Curso</span></td>
-                        <td class="p-3 flex gap-2">
+                        <td class="p-3 flex gap-2 flex-wrap">
                             <button onclick="abrirCertificarModal('${id}')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-2 py-1 rounded text-xs">Finalizar</button>
                             <button onclick="reimprimirOrdenPDF('${id}')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs font-medium">PDF</button>
+                            ${deleteBtn}
                         </td>
                     </tr>`;
             });
@@ -1151,7 +1296,7 @@
             if (p1Cant) p1Cant.innerText = contador;
         }
 
-        // ==== FILTRAR FINALIZADAS (ordenado por número de orden ascendente) ====
+        // ==== FILTRAR FINALIZADAS ====
         window.filtrarFinalizadas = function() {
             const busq = document.getElementById('f-fin-busq')?.value;
             const emp = document.getElementById('f-fin-emp')?.value;
@@ -1194,6 +1339,9 @@
                         <td class="p-3">${escapeHtml(o.empresa)}</td>
                         <td class="p-3">${escapeHtml(o.trabajo)}</td>
                         <td class="p-3">${statusBadge}</td>
+                        <td class="p-3">
+                            <button onclick="reimprimirOrdenPDF('${id}')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs font-medium">PDF</button>
+                        </td>
                     </tr>`;
             });
             const p3Cant = document.getElementById('p3-cant');
@@ -1421,8 +1569,6 @@
         }
 
         // ==== PDFs ====
-        // DETALLE 1: VGT muestra (P.Unitario x Puntos) = Total
-        // DETALLE 3: Fechas en dd/mm/yyyy
         window.generarOrdenPDF = function(o) {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF('p', 'mm', 'a4');
@@ -1747,6 +1893,225 @@
             reader.readAsText(file);
         }
 
+        // ==== GRÁFICAS ====
+        function actualizarFiltrosGraficas() {
+            // Años disponibles
+            const anios = new Set();
+            for (let id in dataOrdenes) {
+                if (dataOrdenes[id].anio) anios.add(dataOrdenes[id].anio);
+            }
+            const aniosArr = Array.from(anios).sort((a, b) => a - b);
+
+            ['gc-anio', 'gf-anio'].forEach(selId => {
+                const sel = document.getElementById(selId);
+                if (!sel) return;
+                const saved = sel.value;
+                sel.innerHTML = '<option value="">Todos</option>';
+                aniosArr.forEach(a => {
+                    sel.innerHTML += `<option value="${a}">${a}</option>`;
+                });
+                if (saved && aniosArr.includes(parseInt(saved))) sel.value = saved;
+            });
+
+            // Meses
+            ['gc-mes', 'gf-mes'].forEach(selId => {
+                const sel = document.getElementById(selId);
+                if (!sel) return;
+                const saved = sel.value;
+                sel.innerHTML = '<option value="">Todos</option>';
+                MESES_NOMBRES.forEach(m => {
+                    sel.innerHTML += `<option value="${m}">${m}</option>`;
+                });
+                if (saved) sel.value = saved;
+            });
+
+            // Empresas
+            ['gc-emp', 'gf-emp'].forEach(selId => {
+                const sel = document.getElementById(selId);
+                if (!sel) return;
+                const saved = sel.value;
+                sel.innerHTML = '<option value="">Todas</option>';
+                for (let id in dataEmpresas) {
+                    sel.innerHTML += `<option value="${escapeHtml(dataEmpresas[id].nombre)}">${escapeHtml(dataEmpresas[id].nombre)}</option>`;
+                }
+                if (saved) sel.value = saved;
+            });
+        }
+
+        window.actualizarGraficaCurso = function() {
+            const canvas = document.getElementById('chart-curso');
+            if (!canvas) return;
+            const anio = document.getElementById('gc-anio')?.value || "";
+            const mes = document.getElementById('gc-mes')?.value || "";
+            const emp = document.getElementById('gc-emp')?.value || "";
+
+            // Filtrar
+            const filtradas = [];
+            for (let id in dataOrdenes) {
+                const o = dataOrdenes[id];
+                if (o.estado !== "En Curso") continue;
+                if (anio && o.anio != anio) continue;
+                if (mes && o.mes !== mes) continue;
+                if (emp && o.empresa !== emp) continue;
+                filtradas.push(o);
+            }
+
+            // Agrupar por empresa
+            const mapEmp = {};
+            filtradas.forEach(o => {
+                const key = o.empresa || "Sin Empresa";
+                if (!mapEmp[key]) mapEmp[key] = { cantidad: 0, total: 0 };
+                mapEmp[key].cantidad++;
+                mapEmp[key].total += (o.presupuesto || 0);
+            });
+
+            const labels = Object.keys(mapEmp);
+            const dataCant = labels.map(k => mapEmp[k].cantidad);
+            const dataTotal = labels.map(k => mapEmp[k].total);
+
+            const totalCant = filtradas.length;
+            const totalDolares = filtradas.reduce((s, o) => s + (o.presupuesto || 0), 0);
+
+            document.getElementById('gc-cantidad').innerText = totalCant;
+            document.getElementById('gc-total').innerText = `$${totalDolares.toFixed(2)}`;
+
+            if (chartCurso) chartCurso.destroy();
+
+            const ctx = canvas.getContext('2d');
+            chartCurso = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.length ? labels : ['Sin datos'],
+                    datasets: [
+                        {
+                            label: 'Cantidad de Órdenes',
+                            data: labels.length ? dataCant : [0],
+                            backgroundColor: 'rgba(79, 70, 229, 0.7)',
+                            borderColor: 'rgba(79, 70, 229, 1)',
+                            borderWidth: 1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Total ($)',
+                            data: labels.length ? dataTotal : [0],
+                            backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                            borderColor: 'rgba(16, 185, 129, 1)',
+                            borderWidth: 1,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Órdenes en Curso por Empresa' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            position: 'left',
+                            title: { display: true, text: 'Cantidad' },
+                            ticks: { stepSize: 1 }
+                        },
+                        y1: {
+                            beginAtZero: true,
+                            position: 'right',
+                            title: { display: true, text: 'Total ($)' },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        window.actualizarGraficaFinal = function() {
+            const canvas = document.getElementById('chart-final');
+            if (!canvas) return;
+            const anio = document.getElementById('gf-anio')?.value || "";
+            const mes = document.getElementById('gf-mes')?.value || "";
+            const emp = document.getElementById('gf-emp')?.value || "";
+
+            const filtradas = [];
+            for (let id in dataOrdenes) {
+                const o = dataOrdenes[id];
+                if (o.estado !== "Finalizado") continue;
+                if (anio && o.anio != anio) continue;
+                if (mes && o.mes !== mes) continue;
+                if (emp && o.empresa !== emp) continue;
+                filtradas.push(o);
+            }
+
+            const mapEmp = {};
+            filtradas.forEach(o => {
+                const key = o.empresa || "Sin Empresa";
+                if (!mapEmp[key]) mapEmp[key] = { cantidad: 0, total: 0 };
+                mapEmp[key].cantidad++;
+                mapEmp[key].total += (o.presupuesto || 0);
+            });
+
+            const labels = Object.keys(mapEmp);
+            const dataCant = labels.map(k => mapEmp[k].cantidad);
+            const dataTotal = labels.map(k => mapEmp[k].total);
+
+            const totalCant = filtradas.length;
+            const totalDolares = filtradas.reduce((s, o) => s + (o.presupuesto || 0), 0);
+
+            document.getElementById('gf-cantidad').innerText = totalCant;
+            document.getElementById('gf-total').innerText = `$${totalDolares.toFixed(2)}`;
+
+            if (chartFinal) chartFinal.destroy();
+
+            const ctx = canvas.getContext('2d');
+            chartFinal = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.length ? labels : ['Sin datos'],
+                    datasets: [
+                        {
+                            label: 'Cantidad de Órdenes',
+                            data: labels.length ? dataCant : [0],
+                            backgroundColor: 'rgba(79, 70, 229, 0.7)',
+                            borderColor: 'rgba(79, 70, 229, 1)',
+                            borderWidth: 1,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Total ($)',
+                            data: labels.length ? dataTotal : [0],
+                            backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                            borderColor: 'rgba(16, 185, 129, 1)',
+                            borderWidth: 1,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Órdenes Finalizadas por Empresa' }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            position: 'left',
+                            title: { display: true, text: 'Cantidad' },
+                            ticks: { stepSize: 1 }
+                        },
+                        y1: {
+                            beginAtZero: true,
+                            position: 'right',
+                            title: { display: true, text: 'Total ($)' },
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+
         // ==== ADMIN GESTIÓN CERTIFICACIONES ====
         function adminRefreshAll() {
             adminRefreshAddSelect();
@@ -1801,7 +2166,6 @@
             const cf = dataCertFinales[cfId];
             if (empresaInput) empresaInput.value = cf.empresa;
             
-            // Órdenes finalizadas NO certificadas de la misma empresa
             const disponibles = [];
             for (let id in dataOrdenes) {
                 const o = dataOrdenes[id];
@@ -1970,7 +2334,6 @@
             }
         }
 
-        // Attach change listeners for admin selects
         document.addEventListener('change', function(e) {
             if (e.target && e.target.id === 'admin-add-cf-select') {
                 adminCargarDatosAdd();
@@ -2008,6 +2371,16 @@
 
             if (tabId === 'tab-admin-cert' && isAdmin) {
                 adminRefreshAll();
+            }
+
+            if (tabId === 'tab-grafica-curso') {
+                actualizarFiltrosGraficas();
+                actualizarGraficaCurso();
+            }
+
+            if (tabId === 'tab-grafica-final') {
+                actualizarFiltrosGraficas();
+                actualizarGraficaFinal();
             }
         }
     </script>
