@@ -56,6 +56,7 @@
             <button onclick="switchTab('tab-cert-finales-lista')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">6. Certificaciones Finales</button>
             <button onclick="switchTab('tab-reporte')" class="tab-btn px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none">7. Reportes</button>
             <button id="admin-nav-btn" onclick="switchTab('tab-admin')" class="tab-btn hidden px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none bg-red-50">8. Administración</button>
+            <button id="admin-cert-nav-btn" onclick="switchTab('tab-admin-cert')" class="tab-btn hidden px-4 py-3 border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium text-sm transition focus:outline-none bg-red-50">9. Gestión Certificaciones</button>
         </nav>
 
         <main class="flex-1 p-4 max-w-7xl w-full mx-auto">
@@ -558,6 +559,60 @@
                 </div>
             </div>
 
+            <div id="tab-admin-cert" class="tab-content bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <h2 class="text-2xl font-bold border-b pb-3 mb-6 text-red-600">Gestión de Certificaciones (Admin)</h2>
+                
+                <div class="mb-8">
+                    <h3 class="text-lg font-bold text-gray-700 mb-3">1. Agregar Certificación de Obra a una Certificación Final</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg mb-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Certificación Final</label>
+                                <select id="admin-add-cf-select" class="mt-1 block w-full border-gray-300 rounded-md p-2 border bg-white text-sm">
+                                    <option value="">Seleccione Certificación Final...</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Empresa</label>
+                                <input type="text" id="admin-add-cf-empresa" readonly class="mt-1 block w-full bg-gray-200 border-gray-300 rounded-md p-2 text-sm">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Órdenes Finalizadas No Certificadas de la Empresa</label>
+                            <div id="admin-add-ordenes-container" class="space-y-2 max-h-48 overflow-y-auto bg-white p-3 border rounded">
+                                <p class="text-sm text-gray-500 italic">Seleccione una Certificación Final para ver las órdenes disponibles.</p>
+                            </div>
+                        </div>
+                        <button onclick="adminAgregarOrdenACertFinal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2 rounded text-sm transition">Agregar Orden Seleccionada a Certificación Final</button>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-bold text-gray-700 mb-3">2. Devolver Certificación de Obra a una Certificación Final</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg mb-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Certificación Final</label>
+                                <select id="admin-del-cf-select" onchange="adminCargarOrdenesDeCertFinal()" class="mt-1 block w-full border-gray-300 rounded-md p-2 border bg-white text-sm">
+                                    <option value="">Seleccione Certificación Final...</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">Total Actual</label>
+                                <input type="text" id="admin-del-cf-total" readonly class="mt-1 block w-full bg-gray-200 border-gray-300 rounded-md p-2 text-sm font-bold">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Órdenes Incluidas en esta Certificación Final</label>
+                            <div id="admin-del-ordenes-container" class="space-y-2 max-h-48 overflow-y-auto bg-white p-3 border rounded">
+                                <p class="text-sm text-gray-500 italic">Seleccione una Certificación Final para ver las órdenes incluidas.</p>
+                            </div>
+                        </div>
+                        <button onclick="adminDevolverOrdenDeCertFinal()" class="bg-red-600 hover:bg-red-700 text-white font-medium px-4 py-2 rounded text-sm transition">Devolver Orden Seleccionada (Quitar de Certificación Final)</button>
+                    </div>
+                </div>
+            </div>
+
         </main>
     </div>
 
@@ -587,12 +642,10 @@
         let currentUser = null;
         let isAdmin = false;
 
-        // Estructura en memoria: { id: { ...datos } }
         let dataEmpresas = {};
         let dataOrdenes = {};
         let dataCertFinales = {};
 
-        // Cache de mapa nombreEmpresa -> idEmpresa (para buscar rápido)
         let empresaIdByNombre = {};
 
         function getCaracasDate() {
@@ -602,6 +655,16 @@
         }
 
         const MESES_NOMBRES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+        // Formato dd/mm/yyyy
+        function formatDateDDMMYYYY(dateStr) {
+            if (!dateStr) return "";
+            const parts = String(dateStr).split('-');
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+            return dateStr;
+        }
 
         function initFormFechas() {
             const fVzla = getCaracasDate();
@@ -701,12 +764,16 @@
                     roleBadge.className = "bg-red-600 text-xs px-2.5 py-1 rounded-full font-semibold";
                     const adminNav = document.getElementById('admin-nav-btn');
                     if (adminNav) adminNav.classList.remove('hidden');
+                    const adminCertNav = document.getElementById('admin-cert-nav-btn');
+                    if (adminCertNav) adminCertNav.classList.remove('hidden');
                 } else {
                     const roleBadge = document.getElementById('role-badge');
                     roleBadge.innerText = "Usuario";
                     roleBadge.className = "bg-indigo-800 text-xs px-2.5 py-1 rounded-full font-semibold";
                     const adminNav = document.getElementById('admin-nav-btn');
                     if (adminNav) adminNav.classList.add('hidden');
+                    const adminCertNav = document.getElementById('admin-cert-nav-btn');
+                    if (adminCertNav) adminCertNav.classList.add('hidden');
                 }
 
                 initFormFechas();
@@ -723,7 +790,6 @@
             }
         });
 
-        // ==== SINCRONIZACIÓN EN TIEMPO REAL CON FIRESTORE ====
         let unsubEmpresas = null;
         let unsubOrdenes = null;
         let unsubCertFinales = null;
@@ -753,16 +819,21 @@
                 if (cfEmpresa && cfEmpresa.value) {
                     cargarOrdenesNoCertificadas(cfEmpresa.value);
                 }
+                if (isAdmin) {
+                    adminRefreshAll();
+                }
             }, (err) => console.error("Error onSnapshot ordenes:", err));
 
             unsubCertFinales = onSnapshot(collection(db, 'certificaciones_finales'), (snapshot) => {
                 dataCertFinales = {};
                 snapshot.forEach(d => { dataCertFinales[d.id] = d.data(); });
                 filtrarCertFinales();
+                if (isAdmin) {
+                    adminRefreshAll();
+                }
             }, (err) => console.error("Error onSnapshot certificaciones_finales:", err));
         }
 
-        // ==== AUTOFILL EMPRESA ====
         window.autoFillEmpresa = function(empNombre) {
             if (!empNombre || empNombre === "") {
                 document.getElementById('ord-emp-resp').value = "";
@@ -780,7 +851,6 @@
             document.getElementById('ord-emp-rif').value = "";
         }
 
-        // ==== CRUD EMPRESAS (Firestore) ====
         document.getElementById('form-empresa').addEventListener('submit', async (e) => {
             e.preventDefault();
             const id = document.getElementById('emp-id').value;
@@ -925,7 +995,7 @@
             if (totalSpan) totalSpan.innerText = (pu * pts).toFixed(2);
         }
 
-        // ==== CREAR ORDEN (Firestore + Transacción para correlativo) ====
+        // ==== CREAR ORDEN ====
         document.getElementById('form-orden').addEventListener('submit', async (e) => {
             e.preventDefault();
             
@@ -1000,7 +1070,6 @@
             };
 
             try {
-                // Usamos transacción sobre un documento contador por (año, mes) para evitar duplicados
                 const contadorId = `ordenes_${anio}_${mesNum}`;
                 const contadorRef = doc(db, 'contadores', contadorId);
                 let numOrdenAsignado = null;
@@ -1032,6 +1101,7 @@
             }
         });
 
+        // ==== FILTRAR EN CURSO (ordenado por número de orden ascendente) ====
         window.filtrarEnCurso = function() {
             const busq = document.getElementById('f-encurso-busq')?.value;
             const emp = document.getElementById('f-encurso-emp')?.value;
@@ -1041,13 +1111,27 @@
             tbody.innerHTML = "";
             let contador = 0;
 
+            // Recolectar y ordenar
+            const ordenesFiltradas = [];
             for (let id in dataOrdenes) {
                 const o = dataOrdenes[id];
                 if (o.estado !== "En Curso") continue;
                 if (busq && o.numOrden != busq) continue;
                 if (emp && emp !== "Todas" && o.empresa !== emp) continue;
                 if (obra && obra !== "Todas" && obra !== "" && o.trabajo !== obra) continue;
+                ordenesFiltradas.push({ id, o });
+            }
 
+            ordenesFiltradas.sort((a, b) => {
+                const anioDiff = (a.o.anio || 0) - (b.o.anio || 0);
+                if (anioDiff !== 0) return anioDiff;
+                const mesA = MESES_NOMBRES.indexOf(a.o.mes) + 1;
+                const mesB = MESES_NOMBRES.indexOf(b.o.mes) + 1;
+                if (mesA !== mesB) return mesA - mesB;
+                return (a.o.numOrden || 0) - (b.o.numOrden || 0);
+            });
+
+            ordenesFiltradas.forEach(({ id, o }) => {
                 contador++;
                 tbody.innerHTML += `
                     <tr class="border-b hover:bg-gray-50">
@@ -1062,11 +1146,12 @@
                             <button onclick="reimprimirOrdenPDF('${id}')" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-2 py-1 rounded text-xs font-medium">PDF</button>
                         </td>
                     </tr>`;
-            }
+            });
             const p1Cant = document.getElementById('p1-cant');
             if (p1Cant) p1Cant.innerText = contador;
         }
 
+        // ==== FILTRAR FINALIZADAS (ordenado por número de orden ascendente) ====
         window.filtrarFinalizadas = function() {
             const busq = document.getElementById('f-fin-busq')?.value;
             const emp = document.getElementById('f-fin-emp')?.value;
@@ -1076,13 +1161,26 @@
             tbody.innerHTML = "";
             let contador = 0;
 
+            const ordenesFiltradas = [];
             for (let id in dataOrdenes) {
                 const o = dataOrdenes[id];
                 if (o.estado !== "Finalizado") continue;
                 if (busq && o.numOrden != busq) continue;
                 if (emp && emp !== "Todas" && o.empresa !== emp) continue;
                 if (obra && obra !== "Todas" && obra !== "" && o.trabajo !== obra) continue;
+                ordenesFiltradas.push({ id, o });
+            }
 
+            ordenesFiltradas.sort((a, b) => {
+                const anioDiff = (a.o.anio || 0) - (b.o.anio || 0);
+                if (anioDiff !== 0) return anioDiff;
+                const mesA = MESES_NOMBRES.indexOf(a.o.mes) + 1;
+                const mesB = MESES_NOMBRES.indexOf(b.o.mes) + 1;
+                if (mesA !== mesB) return mesA - mesB;
+                return (a.o.numOrden || 0) - (b.o.numOrden || 0);
+            });
+
+            ordenesFiltradas.forEach(({ id, o }) => {
                 contador++;
                 const statusBadge = o.certificadaStatus === "No Certificado" 
                     ? `<span class="bg-orange-100 text-orange-800 text-xs font-semibold px-2 py-1 rounded">Finalizado (No Certificado)</span>`
@@ -1097,7 +1195,7 @@
                         <td class="p-3">${escapeHtml(o.trabajo)}</td>
                         <td class="p-3">${statusBadge}</td>
                     </tr>`;
-            }
+            });
             const p3Cant = document.getElementById('p3-cant');
             if (p3Cant) p3Cant.innerText = contador;
         }
@@ -1112,11 +1210,11 @@
             document.getElementById('cert-num').value = String(o.numOrden).padStart(2, '0');
             document.getElementById('cert-mes').value = o.mes;
             document.getElementById('cert-anio').value = o.anio;
-            document.getElementById('cert-fecha').value = fVzla.toISOString().split('T')[0];
+            document.getElementById('cert-fecha').value = formatDateDDMMYYYY(fVzla.toISOString().split('T')[0]);
             document.getElementById('cert-empresa').value = o.empresa;
             document.getElementById('cert-rif').value = o.empRif;
-            document.getElementById('cert-f-inicio').value = o.fechaInicio;
-            document.getElementById('cert-f-fin').value = o.fechaFin;
+            document.getElementById('cert-f-inicio').value = formatDateDDMMYYYY(o.fechaInicio);
+            document.getElementById('cert-f-fin').value = formatDateDDMMYYYY(o.fechaFin);
             document.getElementById('cert-desc').innerText = o.descripcion;
             document.getElementById('cert-importe').value = (o.presupuesto || 0).toFixed(2);
             document.getElementById('cert-detalles-desv').value = "";
@@ -1177,21 +1275,34 @@
             let hasOrdenes = false;
             let total = 0;
 
+            const ordenesList = [];
             for (let id in dataOrdenes) {
                 const o = dataOrdenes[id];
                 if (o.empresa === empNombre && o.estado === "Finalizado" && o.certificadaStatus === "No Certificado") {
-                    hasOrdenes = true;
-                    total += o.presupuesto || 0;
-                    container.innerHTML += `
-                        <div class="flex items-center justify-between p-2 hover:bg-gray-50 border-b">
-                            <label class="flex items-center gap-2 text-sm font-medium text-gray-700">
-                                <input type="checkbox" name="cf-chk-orden" value="${id}" onchange="calcTotalCertFinal()" class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4">
-                                Orden de Trabajo N° ${String(o.numOrden).padStart(2, '0')} (${escapeHtml(o.trabajo)})
-                            </label>
-                            <span class="text-sm font-bold text-gray-900">$${(o.presupuesto || 0).toFixed(2)}</span>
-                        </div>`;
+                    ordenesList.push({ id, o });
                 }
             }
+            ordenesList.sort((a, b) => {
+                const anioDiff = (a.o.anio || 0) - (b.o.anio || 0);
+                if (anioDiff !== 0) return anioDiff;
+                const mesA = MESES_NOMBRES.indexOf(a.o.mes) + 1;
+                const mesB = MESES_NOMBRES.indexOf(b.o.mes) + 1;
+                if (mesA !== mesB) return mesA - mesB;
+                return (a.o.numOrden || 0) - (b.o.numOrden || 0);
+            });
+
+            ordenesList.forEach(({ id, o }) => {
+                hasOrdenes = true;
+                total += o.presupuesto || 0;
+                container.innerHTML += `
+                    <div class="flex items-center justify-between p-2 hover:bg-gray-50 border-b">
+                        <label class="flex items-center gap-2 text-sm font-medium text-gray-700">
+                            <input type="checkbox" name="cf-chk-orden" value="${id}" onchange="calcTotalCertFinal()" class="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4">
+                            Orden de Trabajo N° ${String(o.numOrden).padStart(2, '0')} (${escapeHtml(o.trabajo)})
+                        </label>
+                        <span class="text-sm font-bold text-gray-900">$${(o.presupuesto || 0).toFixed(2)}</span>
+                    </div>`;
+            });
             
             if (!hasOrdenes) {
                 container.innerHTML = '<p class="text-sm text-gray-500 italic">No se encontraron órdenes finalizadas pendientes para esta empresa.</p>';
@@ -1237,7 +1348,6 @@
             };
 
             try {
-                // Batch atómico: crear cert + actualizar órdenes
                 const batch = writeBatch(db);
                 const nuevaCertRef = doc(collection(db, 'certificaciones_finales'));
                 batch.set(nuevaCertRef, certFinalData);
@@ -1310,7 +1420,9 @@
             });
         }
 
-        // ==== GENERACIÓN DE PDFs (sin cambios) ====
+        // ==== PDFs ====
+        // DETALLE 1: VGT muestra (P.Unitario x Puntos) = Total
+        // DETALLE 3: Fechas en dd/mm/yyyy
         window.generarOrdenPDF = function(o) {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF('p', 'mm', 'a4');
@@ -1320,7 +1432,7 @@
             
             doc.setFontSize(10);
             doc.setFont("helvetica", "normal");
-            doc.text(`N° Orden: ${String(o.numOrden).padStart(2, '0')}   |   Mes: ${o.mes}   |   Año: ${o.anio}   |   Fecha: ${o.fecha}`, 14, 23);
+            doc.text(`N° Orden: ${String(o.numOrden).padStart(2, '0')}   |   Mes: ${o.mes}   |   Año: ${o.anio}   |   Fecha: ${formatDateDDMMYYYY(o.fecha)}`, 14, 23);
             doc.text(`Analista: ${o.usuario || ''}`, 14, 28);
 
             doc.autoTable({
@@ -1354,7 +1466,7 @@
                     ['Ubicación:', o.ubicacion || ''],
                     ['Descripción:', o.descripcion || ''],
                     ['Mano de Obra / Materiales / Equipos:', `${o.manoObra || ''} / ${o.materiales || ''} / ${o.equipos || ''}`],
-                    ['Fechas de Ejecución:', `Inicio: ${o.fechaInicio || ''}  -  Fin: ${o.fechaFin || ''}`],
+                    ['Fechas de Ejecución:', `Inicio: ${formatDateDDMMYYYY(o.fechaInicio)}  -  Fin: ${formatDateDDMMYYYY(o.fechaFin)}`],
                     ['Presupuesto Total:', `$${(o.presupuesto || 0).toFixed(2)}`]
                 ],
                 theme: 'striped', headStyles: { fillColor: [79, 70, 229] }, styles: { fontSize: 9 }
@@ -1363,16 +1475,22 @@
             if (o.opcionalNodo || o.opcionalIsp) {
                 let bodyOpc = [];
                 if (o.opcionalNodo) {
+                    const cantvTotal = ((o.opcionalNodo.cantvPu || 0) * (o.opcionalNodo.cantvPts || 0));
+                    const edcTotal = ((o.opcionalNodo.edcPu || 0) * (o.opcionalNodo.edcPts || 0));
                     bodyOpc.push(['[Nodo Acceso] Costo Proyectado:', `$${(o.opcionalNodo.costo || 0).toFixed(2)} (Pago: ${o.opcionalNodo.pagoPor})`]);
-                    bodyOpc.push(['[Nodo Acceso] VGT CANTV:', `$${((o.opcionalNodo.cantvPu || 0) * (o.opcionalNodo.cantvPts || 0)).toFixed(2)}`]);
-                    bodyOpc.push(['[Nodo Acceso] VGT EDC:', `$${((o.opcionalNodo.edcPu || 0) * (o.opcionalNodo.edcPts || 0)).toFixed(2)}`]);
+                    bodyOpc.push(['[Nodo Acceso] Pago x VGT CANTV:', `($${(o.opcionalNodo.cantvPu || 0).toFixed(2)} x ${(o.opcionalNodo.cantvPts || 0)}) = $${cantvTotal.toFixed(2)}`]);
+                    bodyOpc.push(['[Nodo Acceso] Pago x VGT EDC:', `($${(o.opcionalNodo.edcPu || 0).toFixed(2)} x ${(o.opcionalNodo.edcPts || 0)}) = $${edcTotal.toFixed(2)}`]);
                     bodyOpc.push(['[Nodo Acceso] Abono mensual:', `$${(o.opcionalNodo.abono || 0).toFixed(2)}`]);
+                    if (o.opcionalNodo.desc) bodyOpc.push(['[Nodo Acceso] Descripción:', o.opcionalNodo.desc]);
                 }
                 if (o.opcionalIsp) {
+                    const cantvTotal = ((o.opcionalIsp.cantvPu || 0) * (o.opcionalIsp.cantvPts || 0));
+                    const edcTotal = ((o.opcionalIsp.edcPu || 0) * (o.opcionalIsp.edcPts || 0));
                     bodyOpc.push(['[ISP] Costo Proyectado:', `$${(o.opcionalIsp.costo || 0).toFixed(2)} (Pago: ${o.opcionalIsp.pagoPor})`]);
-                    bodyOpc.push(['[ISP] VGT CANTV:', `$${((o.opcionalIsp.cantvPu || 0) * (o.opcionalIsp.cantvPts || 0)).toFixed(2)}`]);
-                    bodyOpc.push(['[ISP] VGT EDC:', `$${((o.opcionalIsp.edcPu || 0) * (o.opcionalIsp.edcPts || 0)).toFixed(2)}`]);
+                    bodyOpc.push(['[ISP] Pago x VGT CANTV:', `($${(o.opcionalIsp.cantvPu || 0).toFixed(2)} x ${(o.opcionalIsp.cantvPts || 0)}) = $${cantvTotal.toFixed(2)}`]);
+                    bodyOpc.push(['[ISP] Pago x VGT EDC:', `($${(o.opcionalIsp.edcPu || 0).toFixed(2)} x ${(o.opcionalIsp.edcPts || 0)}) = $${edcTotal.toFixed(2)}`]);
                     bodyOpc.push(['[ISP] Abono mensual:', `$${(o.opcionalIsp.abono || 0).toFixed(2)}`]);
+                    if (o.opcionalIsp.desc) bodyOpc.push(['[ISP] Descripción:', o.opcionalIsp.desc]);
                 }
 
                 doc.autoTable({
@@ -1395,7 +1513,7 @@
             doc.autoTable({
                 startY: 22,
                 head: [['I. DATOS DE CERTIFICACIÓN', '']],
-                body: [['Mes / Año:', `${c.mes} / ${c.anio}`], ['Fecha Certificación:', c.fechaCertificacion]],
+                body: [['Mes / Año:', `${c.mes} / ${c.anio}`], ['Fecha Certificación:', formatDateDDMMYYYY(c.fechaCertificacion)]],
                 theme: 'striped', headStyles: { fillColor: [5, 150, 105] }
             });
 
@@ -1409,7 +1527,7 @@
             doc.autoTable({
                 startY: doc.lastAutoTable.finalY + 4,
                 head: [['III. INFORMACIÓN DEL PROYECTO', '']],
-                body: [['Trabajo realizado:', o.trabajo], ['Rango de Fechas:', `Desde ${o.fechaInicio} Hasta ${o.fechaFin}`]],
+                body: [['Trabajo realizado:', o.trabajo], ['Rango de Fechas:', `Desde ${formatDateDDMMYYYY(o.fechaInicio)} Hasta ${formatDateDDMMYYYY(o.fechaFin)}`]],
                 theme: 'striped', headStyles: { fillColor: [5, 150, 105] }
             });
 
@@ -1564,7 +1682,6 @@
             XLSX.writeFile(wb, nombreArchivo);
         }
 
-        // ==== BACKUP JSON adaptado a Firestore ====
         window.exportarBackupJSON = async function() {
             if(!isAdmin) {
                 alert("Acceso denegado. Solo administradores.");
@@ -1608,12 +1725,10 @@
                     if (!confirm("ADVERTENCIA: Esto sobrescribirá TODOS los datos existentes en las colecciones incluidas. ¿Está seguro?")) {
                         return;
                     }
-                    // Estructura esperada: { coleccion: { docId: {...datos} } }
                     const colecciones = Object.keys(json);
                     for (const colName of colecciones) {
                         const docsMap = json[colName];
                         const docIds = Object.keys(docsMap);
-                        // Batch en bloques de 400 (límite de 500 por batch)
                         for (let i = 0; i < docIds.length; i += 400) {
                             const batch = writeBatch(db);
                             const slice = docIds.slice(i, i + 400);
@@ -1631,6 +1746,239 @@
             };
             reader.readAsText(file);
         }
+
+        // ==== ADMIN GESTIÓN CERTIFICACIONES ====
+        function adminRefreshAll() {
+            adminRefreshAddSelect();
+            adminRefreshDelSelect();
+            adminCargarOrdenesDeCertFinal();
+        }
+
+        function adminRefreshAddSelect() {
+            const sel = document.getElementById('admin-add-cf-select');
+            if (!sel) return;
+            const savedVal = sel.value;
+            sel.innerHTML = '<option value="">Seleccione Certificación Final...</option>';
+            Object.keys(dataCertFinales).forEach(id => {
+                const cf = dataCertFinales[id];
+                sel.innerHTML += `<option value="${id}">${cf.numCertFinal} - ${escapeHtml(cf.empresa)} (${cf.mes} ${cf.anio})</option>`;
+            });
+            if (savedVal && dataCertFinales[savedVal]) {
+                sel.value = savedVal;
+            }
+            adminCargarDatosAdd();
+        }
+
+        function adminRefreshDelSelect() {
+            const sel = document.getElementById('admin-del-cf-select');
+            if (!sel) return;
+            const savedVal = sel.value;
+            sel.innerHTML = '<option value="">Seleccione Certificación Final...</option>';
+            Object.keys(dataCertFinales).forEach(id => {
+                const cf = dataCertFinales[id];
+                sel.innerHTML += `<option value="${id}">${cf.numCertFinal} - ${escapeHtml(cf.empresa)} (${cf.mes} ${cf.anio})</option>`;
+            });
+            if (savedVal && dataCertFinales[savedVal]) {
+                sel.value = savedVal;
+            }
+            adminCargarOrdenesDeCertFinal();
+        }
+
+        window.adminCargarDatosAdd = function() {
+            const sel = document.getElementById('admin-add-cf-select');
+            if (!sel) return;
+            const cfId = sel.value;
+            const empresaInput = document.getElementById('admin-add-cf-empresa');
+            const container = document.getElementById('admin-add-ordenes-container');
+            if (!container) return;
+            
+            if (!cfId || !dataCertFinales[cfId]) {
+                if (empresaInput) empresaInput.value = "";
+                container.innerHTML = '<p class="text-sm text-gray-500 italic">Seleccione una Certificación Final para ver las órdenes disponibles.</p>';
+                return;
+            }
+            
+            const cf = dataCertFinales[cfId];
+            if (empresaInput) empresaInput.value = cf.empresa;
+            
+            // Órdenes finalizadas NO certificadas de la misma empresa
+            const disponibles = [];
+            for (let id in dataOrdenes) {
+                const o = dataOrdenes[id];
+                if (o.empresa === cf.empresa && o.estado === "Finalizado" && o.certificadaStatus === "No Certificado") {
+                    disponibles.push({ id, o });
+                }
+            }
+            disponibles.sort((a, b) => {
+                const anioDiff = (a.o.anio || 0) - (b.o.anio || 0);
+                if (anioDiff !== 0) return anioDiff;
+                const mesA = MESES_NOMBRES.indexOf(a.o.mes) + 1;
+                const mesB = MESES_NOMBRES.indexOf(b.o.mes) + 1;
+                if (mesA !== mesB) return mesA - mesB;
+                return (a.o.numOrden || 0) - (b.o.numOrden || 0);
+            });
+
+            if (disponibles.length === 0) {
+                container.innerHTML = '<p class="text-sm text-gray-500 italic">No hay órdenes finalizadas no certificadas disponibles para esta empresa.</p>';
+                return;
+            }
+            
+            container.innerHTML = "";
+            disponibles.forEach(({ id, o }) => {
+                container.innerHTML += `
+                    <label class="flex items-center justify-between p-2 hover:bg-gray-50 border-b cursor-pointer">
+                        <span class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="admin-add-chk" value="${id}" class="rounded text-indigo-600 h-4 w-4">
+                            Orden N° ${String(o.numOrden).padStart(2, '0')} - ${escapeHtml(o.trabajo)}
+                        </span>
+                        <span class="text-sm font-bold">$${(o.presupuesto || 0).toFixed(2)}</span>
+                    </label>`;
+            });
+        }
+
+        window.adminAgregarOrdenACertFinal = async function() {
+            if (!isAdmin) { alert("Acceso denegado."); return; }
+            const cfId = document.getElementById('admin-add-cf-select').value;
+            if (!cfId || !dataCertFinales[cfId]) {
+                alert("Seleccione una Certificación Final.");
+                return;
+            }
+            const chks = document.getElementsByName('admin-add-chk');
+            const seleccionadas = [];
+            chks.forEach(chk => { if (chk.checked) seleccionadas.push(chk.value); });
+            
+            if (seleccionadas.length === 0) {
+                alert("Seleccione al menos una orden para agregar.");
+                return;
+            }
+            
+            const cf = dataCertFinales[cfId];
+            const actualesOrdenesIds = cf.ordenesIds || [];
+            const nuevasOrdenesIds = [...actualesOrdenesIds];
+            let totalActual = cf.total || 0;
+            
+            seleccionadas.forEach(ordId => {
+                if (!nuevasOrdenesIds.includes(ordId)) {
+                    nuevasOrdenesIds.push(ordId);
+                    if (dataOrdenes[ordId]) {
+                        totalActual += dataOrdenes[ordId].presupuesto || 0;
+                    }
+                }
+            });
+
+            try {
+                const batch = writeBatch(db);
+                batch.update(doc(db, 'certificaciones_finales', cfId), {
+                    ordenesIds: nuevasOrdenesIds,
+                    total: totalActual
+                });
+                seleccionadas.forEach(ordId => {
+                    batch.update(doc(db, 'ordenes', ordId), { certificadaStatus: cf.numCertFinal });
+                });
+                await batch.commit();
+                alert("Órdenes agregadas a la Certificación Final exitosamente.");
+            } catch (err) {
+                alert("Error al agregar: " + err.message);
+            }
+        }
+
+        window.adminCargarOrdenesDeCertFinal = function() {
+            const sel = document.getElementById('admin-del-cf-select');
+            if (!sel) return;
+            const cfId = sel.value;
+            const container = document.getElementById('admin-del-ordenes-container');
+            const totalInput = document.getElementById('admin-del-cf-total');
+            if (!container) return;
+            
+            if (!cfId || !dataCertFinales[cfId]) {
+                if (totalInput) totalInput.value = "";
+                container.innerHTML = '<p class="text-sm text-gray-500 italic">Seleccione una Certificación Final para ver las órdenes incluidas.</p>';
+                return;
+            }
+            
+            const cf = dataCertFinales[cfId];
+            if (totalInput) totalInput.value = `$${(cf.total || 0).toFixed(2)}`;
+            
+            const ordenesIds = cf.ordenesIds || [];
+            if (ordenesIds.length === 0) {
+                container.innerHTML = '<p class="text-sm text-gray-500 italic">Esta certificación no tiene órdenes incluidas.</p>';
+                return;
+            }
+            
+            const ordenesList = [];
+            ordenesIds.forEach(id => {
+                if (dataOrdenes[id]) {
+                    ordenesList.push({ id, o: dataOrdenes[id] });
+                }
+            });
+            ordenesList.sort((a, b) => (a.o.numOrden || 0) - (b.o.numOrden || 0));
+            
+            container.innerHTML = "";
+            ordenesList.forEach(({ id, o }) => {
+                container.innerHTML += `
+                    <label class="flex items-center justify-between p-2 hover:bg-gray-50 border-b cursor-pointer">
+                        <span class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" name="admin-del-chk" value="${id}" class="rounded text-red-600 h-4 w-4">
+                            Orden N° ${String(o.numOrden).padStart(2, '0')} - ${escapeHtml(o.trabajo)}
+                        </span>
+                        <span class="text-sm font-bold">$${(o.presupuesto || 0).toFixed(2)}</span>
+                    </label>`;
+            });
+        }
+
+        window.adminDevolverOrdenDeCertFinal = async function() {
+            if (!isAdmin) { alert("Acceso denegado."); return; }
+            const cfId = document.getElementById('admin-del-cf-select').value;
+            if (!cfId || !dataCertFinales[cfId]) {
+                alert("Seleccione una Certificación Final.");
+                return;
+            }
+            const chks = document.getElementsByName('admin-del-chk');
+            const seleccionadas = [];
+            chks.forEach(chk => { if (chk.checked) seleccionadas.push(chk.value); });
+            
+            if (seleccionadas.length === 0) {
+                alert("Seleccione al menos una orden para devolver.");
+                return;
+            }
+            
+            if (!confirm(`¿Confirma devolver ${seleccionadas.length} orden(es) a estado "No Certificado" y quitarlas de la Certificación Final?`)) {
+                return;
+            }
+            
+            const cf = dataCertFinales[cfId];
+            const actualesOrdenesIds = cf.ordenesIds || [];
+            const nuevasOrdenesIds = actualesOrdenesIds.filter(id => !seleccionadas.includes(id));
+            let totalNuevo = 0;
+            nuevasOrdenesIds.forEach(id => {
+                if (dataOrdenes[id]) totalNuevo += dataOrdenes[id].presupuesto || 0;
+            });
+
+            try {
+                const batch = writeBatch(db);
+                batch.update(doc(db, 'certificaciones_finales', cfId), {
+                    ordenesIds: nuevasOrdenesIds,
+                    total: totalNuevo
+                });
+                seleccionadas.forEach(ordId => {
+                    batch.update(doc(db, 'ordenes', ordId), { certificadaStatus: "No Certificado" });
+                });
+                await batch.commit();
+                alert("Órdenes devueltas exitosamente.");
+            } catch (err) {
+                alert("Error al devolver: " + err.message);
+            }
+        }
+
+        // Attach change listeners for admin selects
+        document.addEventListener('change', function(e) {
+            if (e.target && e.target.id === 'admin-add-cf-select') {
+                adminCargarDatosAdd();
+            }
+            if (e.target && e.target.id === 'admin-del-cf-select') {
+                adminCargarOrdenesDeCertFinal();
+            }
+        });
 
         window.switchTab = function(tabId) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
@@ -1656,6 +2004,10 @@
                 if (cfEmpresa && cfEmpresa.value) {
                     cargarOrdenesNoCertificadas(cfEmpresa.value);
                 }
+            }
+
+            if (tabId === 'tab-admin-cert' && isAdmin) {
+                adminRefreshAll();
             }
         }
     </script>
