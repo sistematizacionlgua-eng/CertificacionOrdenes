@@ -76,6 +76,10 @@
                                 <input type="number" id="ord-num" readonly class="mt-1 block w-full bg-gray-200 border-gray-300 rounded-md p-2">
                             </div>
                             <div>
+                                <label class="block text-sm font-medium text-gray-600">Indicador de Base de Datos</label>
+                                <input type="text" id="ord-indicador" readonly class="mt-1 block w-full bg-gray-200 border-gray-300 rounded-md p-2 font-mono text-xs font-bold text-indigo-700">
+                            </div>
+                            <div>
                                 <label class="block text-sm font-medium text-gray-600">Mes</label>
                                 <input type="text" id="ord-mes" readonly class="mt-1 block w-full bg-gray-200 border-gray-300 rounded-md p-2">
                             </div>
@@ -327,7 +331,7 @@
                     <table class="w-full text-sm text-left border-collapse">
                         <thead>
                             <tr class="bg-gray-100 border-b">
-                                <th class="p-3">Año</th><th class="p-3">Mes</th><th class="p-3">Número de Orden</th><th class="p-3">Empresa</th><th class="p-3">Trabajo Obra a Realizar</th><th class="p-3">Estado</th><th class="p-3">Acciones</th>
+                                <th class="p-3">Indicador</th><th class="p-3">Año</th><th class="p-3">Mes</th><th class="p-3">Número de Orden</th><th class="p-3">Empresa</th><th class="p-3">Trabajo Obra a Realizar</th><th class="p-3">Estado</th><th class="p-3">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-encurso-body"></tbody>
@@ -390,7 +394,7 @@
                     <table class="w-full text-sm text-left border-collapse">
                         <thead>
                             <tr class="bg-gray-100 border-b">
-                                <th class="p-3">Año</th><th class="p-3">Mes</th><th class="p-3">Número de Orden</th><th class="p-3">Empresa</th><th class="p-3">Trabajo Obra a Realizar</th><th class="p-3">Estado</th><th class="p-3">Acciones</th>
+                                <th class="p-3">Indicador</th><th class="p-3">Año</th><th class="p-3">Mes</th><th class="p-3">Número de Orden</th><th class="p-3">Empresa</th><th class="p-3">Trabajo Obra a Realizar</th><th class="p-3">Estado</th><th class="p-3">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-finalizadas-body"></tbody>
@@ -546,7 +550,6 @@
                 </div>
             </div>
 
-            <!-- Gráfica de Órdenes en Curso -->
             <div id="tab-grafica-curso" class="tab-content bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h2 class="text-2xl font-bold border-b pb-3 mb-6 text-gray-900">Gráfica de Órdenes en Curso</h2>
                 <div class="bg-gray-50 p-4 rounded-lg mb-6">
@@ -582,7 +585,6 @@
                 </div>
             </div>
 
-            <!-- Gráfica de Órdenes Finalizadas -->
             <div id="tab-grafica-final" class="tab-content bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <h2 class="text-2xl font-bold border-b pb-3 mb-6 text-gray-900">Gráfica de Órdenes Finalizadas</h2>
                 <div class="bg-gray-50 p-4 rounded-lg mb-6">
@@ -744,6 +746,20 @@
             return dateStr;
         }
 
+        // ==== INDICADOR DE ORDEN DE TRABAJO ====
+        // Formato: "Orden de Trabajo 2026: (12-01)"
+        // año-mes(num)-numOrden
+        function generarIndicadorOrden(anio, mesNombre, numOrden) {
+            const mesNum = String(MESES_NOMBRES.indexOf(mesNombre) + 1).padStart(2, '0');
+            const numOrdStr = String(numOrden || 1).padStart(2, '0');
+            return `Orden de Trabajo ${anio}: (${mesNum}-${numOrdStr})`;
+        }
+
+        function getIndicadorOrden(o) {
+            if (o.indicador) return o.indicador;
+            return generarIndicadorOrden(o.anio, o.mes, o.numOrden);
+        }
+
         function initFormFechas() {
             const fVzla = getCaracasDate();
             const anio = fVzla.getFullYear();
@@ -782,10 +798,13 @@
                     const o = d.data();
                     if ((o.numOrden || 0) > maxNum) maxNum = o.numOrden;
                 });
-                document.getElementById('ord-num').value = maxNum + 1;
+                const siguiente = maxNum + 1;
+                document.getElementById('ord-num').value = siguiente;
+                document.getElementById('ord-indicador').value = generarIndicadorOrden(anio, mesNombre, siguiente);
             } catch (err) {
                 console.error("Error calculando siguiente N° de orden:", err);
                 document.getElementById('ord-num').value = 1;
+                document.getElementById('ord-indicador').value = generarIndicadorOrden(anio, mesNombre, 1);
             }
         }
 
@@ -1165,11 +1184,13 @@
                     numOrdenAsignado = ultimo + 1;
                     transaction.set(contadorRef, { ultimo: numOrdenAsignado, anio, mesNum, tipo: 'orden' }, { merge: true });
                     
+                    const indicador = generarIndicadorOrden(anio, mes, numOrdenAsignado);
                     const nuevaOrdenRef = doc(collection(db, 'ordenes'));
-                    transaction.set(nuevaOrdenRef, { ...ordenBase, numOrden: numOrdenAsignado });
+                    transaction.set(nuevaOrdenRef, { ...ordenBase, numOrden: numOrdenAsignado, indicador });
                 });
 
-                const ordenFinal = { ...ordenBase, numOrden: numOrdenAsignado };
+                const indicadorFinal = generarIndicadorOrden(anio, mes, numOrdenAsignado);
+                const ordenFinal = { ...ordenBase, numOrden: numOrdenAsignado, indicador: indicadorFinal };
                 alert("Orden de Trabajo guardada con éxito.");
                 window.generarOrdenPDF(ordenFinal);
                 document.getElementById('form-orden').reset();
@@ -1183,7 +1204,7 @@
             }
         });
 
-        // ==== ELIMINAR ORDEN (solo admin) + Reajustar numerador ====
+        // ==== ELIMINAR ORDEN (solo admin) + Reajustar numerador e indicador ====
         window.eliminarOrden = async function(id) {
             if (!isAdmin) {
                 alert("Acceso denegado. Solo administradores pueden eliminar órdenes.");
@@ -1191,7 +1212,7 @@
             }
             const o = dataOrdenes[id];
             if (!o) return;
-            if (!confirm(`¿Está seguro de eliminar la Orden N° ${String(o.numOrden).padStart(2, '0')} - ${o.empresa}?\n\nSe reajustará el numerador automáticamente.`)) {
+            if (!confirm(`¿Está seguro de eliminar la Orden N° ${String(o.numOrden).padStart(2, '0')} - ${o.empresa}?\n\nSe reajustará el numerador e indicador automáticamente.`)) {
                 return;
             }
 
@@ -1201,10 +1222,8 @@
                 const mesNum = MESES_NOMBRES.indexOf(mes) + 1;
                 const numOrdenEliminado = o.numOrden || 0;
 
-                // 1. Eliminar la orden
                 await deleteDoc(doc(db, 'ordenes', id));
 
-                // 2. Reajustar numeración: todas las órdenes del mismo año+mes con numOrden > eliminado, restar 1
                 const q = query(
                     collection(db, 'ordenes'),
                     where('anio', '==', anio),
@@ -1222,12 +1241,16 @@
                 if (aReajustar.length > 0) {
                     const batch = writeBatch(db);
                     aReajustar.forEach(item => {
-                        batch.update(doc(db, 'ordenes', item.id), { numOrden: item.numOrden - 1 });
+                        const nuevoNum = item.numOrden - 1;
+                        const nuevoIndicador = generarIndicadorOrden(anio, mes, nuevoNum);
+                        batch.update(doc(db, 'ordenes', item.id), { 
+                            numOrden: nuevoNum,
+                            indicador: nuevoIndicador
+                        });
                     });
                     await batch.commit();
                 }
 
-                // 3. Actualizar el contador
                 const contadorId = `ordenes_${anio}_${mesNum}`;
                 const contadorRef = doc(db, 'contadores', contadorId);
                 const contadorSnap = await getDoc(contadorRef);
@@ -1236,7 +1259,7 @@
                     await updateDoc(contadorRef, { ultimo: Math.max(ultimoActual - 1, 0) });
                 }
 
-                alert("Orden eliminada y numerador reajustado correctamente.");
+                alert("Orden eliminada y numerador/indicador reajustado correctamente.");
             } catch (error) {
                 console.error("Error al eliminar orden:", error);
                 alert("Error al eliminar la orden: " + error.message);
@@ -1277,8 +1300,10 @@
                 const deleteBtn = isAdmin
                     ? `<button onclick="eliminarOrden('${id}')" class="bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded text-xs">Eliminar</button>`
                     : '';
+                const ind = getIndicadorOrden(o);
                 tbody.innerHTML += `
                     <tr class="border-b hover:bg-gray-50">
+                        <td class="p-3 font-mono text-xs font-bold text-indigo-700">${escapeHtml(ind)}</td>
                         <td class="p-3">${o.anio}</td>
                         <td class="p-3">${o.mes}</td>
                         <td class="p-3 font-bold">${String(o.numOrden).padStart(2, '0')}</td>
@@ -1330,9 +1355,11 @@
                 const statusBadge = o.certificadaStatus === "No Certificado" 
                     ? `<span class="bg-orange-100 text-orange-800 text-xs font-semibold px-2 py-1 rounded">Finalizado (No Certificado)</span>`
                     : `<span class="bg-green-100 text-green-800 text-xs font-semibold px-2 py-1 rounded">Finalizado (Cert. ${o.certificadaStatus})</span>`;
+                const ind = getIndicadorOrden(o);
 
                 tbody.innerHTML += `
                     <tr class="border-b hover:bg-gray-50">
+                        <td class="p-3 font-mono text-xs font-bold text-indigo-700">${escapeHtml(ind)}</td>
                         <td class="p-3">${o.anio}</td>
                         <td class="p-3">${o.mes}</td>
                         <td class="p-3 font-bold">${String(o.numOrden).padStart(2, '0')}</td>
@@ -1579,10 +1606,11 @@
             doc.setFontSize(10);
             doc.setFont("helvetica", "normal");
             doc.text(`N° Orden: ${String(o.numOrden).padStart(2, '0')}   |   Mes: ${o.mes}   |   Año: ${o.anio}   |   Fecha: ${formatDateDDMMYYYY(o.fecha)}`, 14, 23);
-            doc.text(`Analista: ${o.usuario || ''}`, 14, 28);
+            doc.text(`Indicador: ${getIndicadorOrden(o)}`, 14, 28);
+            doc.text(`Analista: ${o.usuario || ''}`, 14, 33);
 
             doc.autoTable({
-                startY: 32,
+                startY: 37,
                 head: [['I. INFORMACIÓN GENERAL', '']],
                 body: [
                     ['Trabajo Obra a realizar:', o.trabajo || ''],
@@ -1800,17 +1828,17 @@
             let nombreArchivo = "export.xlsx";
 
             if (tipo === 'curso') {
-                matrix.push(["Año", "Mes", "Número de Orden", "Empresa", "Trabajo Obra a Realizar", "Estado"]);
+                matrix.push(["Indicador", "Año", "Mes", "Número de Orden", "Empresa", "Trabajo Obra a Realizar", "Estado"]);
                 for (let id in dataOrdenes) {
                     const o = dataOrdenes[id];
-                    if (o.estado === "En Curso") matrix.push([o.anio, o.mes, o.numOrden, o.empresa, o.trabajo, o.estado]);
+                    if (o.estado === "En Curso") matrix.push([getIndicadorOrden(o), o.anio, o.mes, o.numOrden, o.empresa, o.trabajo, o.estado]);
                 }
                 nombreArchivo = "Ordenes_En_Curso.xlsx";
             } else if (tipo === 'finalizadas') {
-                matrix.push(["Año", "Mes", "Número de Orden", "Empresa", "Trabajo Obra a Realizar", "Estado", "Certificación Final Status"]);
+                matrix.push(["Indicador", "Año", "Mes", "Número de Orden", "Empresa", "Trabajo Obra a Realizar", "Estado", "Certificación Final Status"]);
                 for (let id in dataOrdenes) {
                     const o = dataOrdenes[id];
-                    if (o.estado === "Finalizado") matrix.push([o.anio, o.mes, o.numOrden, o.empresa, o.trabajo, o.estado, o.certificadaStatus]);
+                    if (o.estado === "Finalizado") matrix.push([getIndicadorOrden(o), o.anio, o.mes, o.numOrden, o.empresa, o.trabajo, o.estado, o.certificadaStatus]);
                 }
                 nombreArchivo = "Ordenes_Finalizadas.xlsx";
             } else if (tipo === 'certfinales') {
@@ -1895,7 +1923,6 @@
 
         // ==== GRÁFICAS ====
         function actualizarFiltrosGraficas() {
-            // Años disponibles
             const anios = new Set();
             for (let id in dataOrdenes) {
                 if (dataOrdenes[id].anio) anios.add(dataOrdenes[id].anio);
@@ -1913,7 +1940,6 @@
                 if (saved && aniosArr.includes(parseInt(saved))) sel.value = saved;
             });
 
-            // Meses
             ['gc-mes', 'gf-mes'].forEach(selId => {
                 const sel = document.getElementById(selId);
                 if (!sel) return;
@@ -1925,7 +1951,6 @@
                 if (saved) sel.value = saved;
             });
 
-            // Empresas
             ['gc-emp', 'gf-emp'].forEach(selId => {
                 const sel = document.getElementById(selId);
                 if (!sel) return;
@@ -1945,7 +1970,6 @@
             const mes = document.getElementById('gc-mes')?.value || "";
             const emp = document.getElementById('gc-emp')?.value || "";
 
-            // Filtrar
             const filtradas = [];
             for (let id in dataOrdenes) {
                 const o = dataOrdenes[id];
@@ -1956,7 +1980,6 @@
                 filtradas.push(o);
             }
 
-            // Agrupar por empresa
             const mapEmp = {};
             filtradas.forEach(o => {
                 const key = o.empresa || "Sin Empresa";
